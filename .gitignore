@@ -1,0 +1,31 @@
+# Dependencies
+node_modules/
+backend/node_modules/
+backend/dist/
+
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+
+# Build & Lambda packaging artifacts
+dist/
+build/
+.build/
+*.zip
+backend/lambdas/**/*.zip
+
+# Local emulator & runtime state
+floci-data/
+.floci/
+pgdata/
+*.log
+npm-debug.log*
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
