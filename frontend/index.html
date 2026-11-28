@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Freelancer CRM — Pipeline &amp; Client Workspace</title>
+    <meta
+      name="description"
+      content="Cloud-native Freelancer CRM with serverless Lambda microservices, Neon PostgreSQL, DynamoDB currency caching, and defense-in-depth security controls."
+    />
+    <meta property="og:title" content="Freelancer CRM — Pipeline &amp; Client Workspace" />
+    <meta
+      property="og:description"
+      content="Cloud-native Freelancer CRM with serverless Lambda microservices, Neon PostgreSQL, DynamoDB currency caching, and defense-in-depth security controls."
+    />
+    <meta property="og:type" content="website" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&family=Public+Sans:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./css/styles.css" />
+  </head>
+  <body>
+    <!-- Global Toast Region -->
+    <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+
+    <!-- Authentication View -->
+    <main id="auth-view" class="auth-shell hidden">
+      <div class="auth-grid">
+        <section class="auth-intro">
+          <div class="brand-lockup">Freelancer CRM</div>
+          <h1 class="auth-headline">Run your client pipeline, proposals, and follow-ups from one ledger.</h1>
+          <p class="auth-subcopy">
+            Isolated per-freelancer workspaces backed by server-side sessions, transactional stage triggers,
+            multi-currency pipeline valuation, and audited role separation.
+          </p>
+          <dl class="auth-capabilities">
+            <div class="capability-row">
+              <dt>Pipeline Triggers</dt>
+              <dd>Moving a deal to Won promotes leads to clients atomically; Negotiating schedules a 3-day reminder and SNS alert.</dd>
+            </div>
+            <div class="capability-row">
+              <dt>Multi-Currency Valuation</dt>
+              <dd>Totals active deals in your base currency via ExchangeRate-API and 24-hour DynamoDB rate caching.</dd>
+            </div>
+            <div class="capability-row">
+              <dt>Zero-Trust Access</dt>
+              <dd>HttpOnly session cookies, parameterized SQL, CSRF Origin checks, and strict freelancer/admin isolation.</dd>
+            </div>
+          </dl>
+        </section>
+
+        <section class="auth-card" aria-label="Account access">
+          <div class="segmented-tabs" role="tablist" aria-label="Authentication mode">
+            <button type="button" id="tab-login" class="seg-btn active" role="tab" aria-selected="true">Sign In</button>
+            <button type="button" id="tab-register" class="seg-btn" role="tab" aria-selected="false">Create Account</button>
+            <button type="button" id="tab-bootstrap" class="seg-btn hidden" role="tab" aria-selected="false">Setup Admin</button>
+          </div>
+
+          <div id="auth-error" class="inline-alert error hidden" role="alert"></div>
+
+          <!-- Login Form -->
+          <form id="login-form" class="form-stack" novalidate>
+            <div class="field">
+              <label for="login-email">Work email</label>
+              <input id="login-email" name="email" type="email" autocomplete="email" required placeholder="alex@studio.com" />
+            </div>
+            <div class="field">
+              <label for="login-password">Password</label>
+              <input id="login-password" name="password" type="password" autocomplete="current-password" required placeholder="Enter your password" />
+            </div>
+            <button type="submit" class="btn btn-primary full-width">Sign In</button>
+          </form>
+
+          <!-- Register Freelancer Form -->
+          <form id="register-form" class="form-stack hidden" novalidate>
+            <div class="field">
+              <label for="reg-name">Full name</label>
+              <input id="reg-name" name="full_name" type="text" autocomplete="name" required placeholder="Alex Rivera" />
+            </div>
+            <div class="field">
+              <label for="reg-email">Work email</label>
+              <input id="reg-email" name="email" type="email" autocomplete="email" required placeholder="alex@studio.com" />
+            </div>
+            <div class="field">
+              <label for="reg-password">Password</label>
+              <input id="reg-password" name="password" type="password" autocomplete="new-password" minlength="8" required placeholder="Minimum 8 characters" />
+            </div>
+            <div class="field">
+              <label for="reg-currency">Base currency</label>
+              <select id="reg-currency" name="base_currency">
+                <option value="USD">USD — US Dollar</option>
+                <option value="EUR">EUR — Euro</option>
+                <option value="GBP">GBP — British Pound</option>
+                <option value="CAD">CAD — Canadian Dollar</option>
+                <option value="AUD">AUD — Australian Dollar</option>
+                <option value="EGP">EGP — Egyptian Pound</option>
+                <option value="AED">AED — UAE Dirham</option>
+                <option value="SAR">SAR — Saudi Riyal</option>
+                <option value="CHF">CHF — Swiss Franc</option>
+                <option value="JPY">JPY — Japanese Yen</option>
+              </select>
+            </div>
+            <button type="submit" class="btn btn-primary full-width">Create Freelancer Account</button>
+          </form>
+
+          <!-- One-Time Admin Bootstrap Form -->
+          <form id="bootstrap-form" class="form-stack hidden" novalidate>
+            <p class="form-note">
+              Initialize the first system administrator account. Once created, this one-time setup locks permanently.
+            </p>
+            <div class="field">
+              <label for="boot-name">Administrator name</label>
+              <input id="boot-name" name="full_name" type="text" required placeholder="Security Admin" />
+            </div>
+            <div class="field">
+              <label for="boot-email">Administrator email</label>
+              <input id="boot-email" name="email" type="email" required placeholder="admin@organization.com" />
+            </div>
+            <div class="field">
+              <label for="boot-password">Password</label>
+              <input id="boot-password" name="password" type="password" minlength="8" required placeholder="Minimum 8 characters" />
+            </div>
+            <div id="boot-secret-wrap" class="field hidden">
+              <label for="boot-secret">Bootstrap secret</label>
+              <input id="boot-secret" name="bootstrap_secret" type="password" placeholder="ADMIN_BOOTSTRAP_SECRET" />
+            </div>
+            <button type="submit" class="btn btn-primary full-width">Initialize Administrator</button>
+          </form>
+        </section>
+      </div>
+    </main>
+
+    <!-- Main Workspace Shell -->
+    <div id="app-shell" class="app-shell hidden">
+      <aside class="sidebar" aria-label="Workspace navigation">
+        <div class="sidebar-header">
+          <span class="sidebar-brand">Freelancer CRM</span>
+        </div>
+
+        <nav id="freelancer-nav" class="sidebar-nav hidden" aria-label="Freelancer sections">
+          <button type="button" class="nav-item active" data-view="dashboard">Analytics Dashboard</button>
+          <button type="button" class="nav-item" data-view="pipeline">Deal Pipeline</button>
+          <button type="button" class="nav-item" data-view="clients">Clients &amp; Leads</button>
+          <button type="button" class="nav-item" data-view="reminders">Reminders</button>
+        </nav>
+
+        <nav id="admin-nav" class="sidebar-nav hidden" aria-label="Administrator sections">
+          <button type="button" class="nav-item active" data-view="admin-users">User Governance</button>
+          <button type="button" class="nav-item" data-view="admin-audit">Audit Trail</button>
+          <button type="button" class="nav-item" data-view="admin-logs">CloudWatch Logs</button>
+        </nav>
+
+        <div class="sidebar-footer">
+          <div class="account-meta">
+            <div id="sidebar-user-name" class="account-name"></div>
+            <div id="sidebar-user-sub" class="account-sub"></div>
+          </div>
+          <button type="button" id="btn-logout" class="btn btn-ghost full-width">Sign Out</button>
+        </div>
+      </aside>
+
+      <div class="workspace-main">
+        <header class="topbar">
+          <div class="topbar-breadcrumb">
+            <span class="crumb-root">Workspace</span>
+            <span class="crumb-sep" aria-hidden="true">/</span>
+            <h1 id="topbar-title" class="crumb-current">Analytics Dashboard</h1>
+          </div>
+          <div class="topbar-actions">
+            <button type="button" id="topbar-primary-action" class="btn btn-primary hidden"></button>
+          </div>
+        </header>
+
+        <main class="content-viewport">
+          <!-- View: Analytics Dashboard -->
+          <section id="view-dashboard" class="view-section hidden" aria-label="Analytics Dashboard">
+            <div id="dashboard-kpis" class="kpi-strip"></div>
+
+            <div class="dashboard-grid">
+              <div class="panel">
+                <div class="panel-header">
+                  <h2>Pipeline by Stage</h2>
+                  <span id="dashboard-currency-note" class="muted-meta"></span>
+                </div>
+                <div id="dashboard-stage-table"></div>
+              </div>
+
+              <div class="panel">
+                <div class="panel-header">
+                  <h2>Urgent Follow-Ups</h2>
+                  <span id="dashboard-urgent-meta" class="muted-meta"></span>
+                </div>
+                <div id="dashboard-urgent-list"></div>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-header">
+                <h2>Dormant Deals (Inactive Over 7 Days)</h2>
+                <span id="dashboard-dormant-meta" class="muted-meta"></span>
+              </div>
+              <div id="dashboard-dormant-table"></div>
+            </div>
+          </section>
+
+          <!-- View: Deal Pipeline Kanban -->
+          <section id="view-pipeline" class="view-section hidden" aria-label="Deal Pipeline">
+            <div class="toolbar">
+              <div class="toolbar-group">
+                <input id="pipeline-search" type="search" class="input-compact" placeholder="Search deals or clients..." aria-label="Search deals" />
+                <select id="pipeline-sort" class="select-compact" aria-label="Sort deals">
+                  <option value="created_desc">Newest first</option>
+                  <option value="amount_desc">Highest value</option>
+                  <option value="amount_asc">Lowest value</option>
+                  <option value="activity_desc">Recent activity</option>
+                  <option value="title_asc">Title A–Z</option>
+                </select>
+              </div>
+              <div id="pipeline-rate-meta" class="muted-meta"></div>
+            </div>
+
+            <div id="kanban-board" class="kanban-board"></div>
+          </section>
+
+          <!-- View: Clients & Leads -->
+          <section id="view-clients" class="view-section hidden" aria-label="Clients and Leads">
+            <div class="toolbar">
+              <div class="toolbar-group">
+                <div class="segmented-inline" role="group" aria-label="Filter contacts">
+                  <button type="button" class="seg-inline active" data-client-filter="">All</button>
+                  <button type="button" class="seg-inline" data-client-filter="lead">Leads</button>
+                  <button type="button" class="seg-inline" data-client-filter="client">Clients</button>
+                </div>
+                <input id="clients-search" type="search" class="input-compact" placeholder="Search name, company, email..." aria-label="Search clients" />
+                <select id="clients-sort" class="select-compact" aria-label="Sort clients">
+                  <option value="created_desc">Newest first</option>
+                  <option value="name_asc">Name A–Z</option>
+                  <option value="name_desc">Name Z–A</option>
+                  <option value="company_asc">Company A–Z</option>
+                </select>
+              </div>
+              <span id="clients-count-meta" class="muted-meta"></span>
+            </div>
+
+            <div class="panel table-panel">
+              <div id="clients-table-container"></div>
+            </div>
+          </section>
+
+          <!-- View: Reminders -->
+          <section id="view-reminders" class="view-section hidden" aria-label="Reminders">
+            <div class="toolbar">
+              <div class="toolbar-group">
+                <div class="segmented-inline" role="group" aria-label="Filter reminders">
+                  <button type="button" class="seg-inline active" data-reminder-filter="">All</button>
+                  <button type="button" class="seg-inline" data-reminder-filter="pending">Pending</button>
+                  <button type="button" class="seg-inline" data-reminder-filter="completed">Completed</button>
+                </div>
+                <select id="reminders-sort" class="select-compact" aria-label="Sort reminders">
+                  <option value="due_asc">Soonest due</option>
+                  <option value="due_desc">Latest due</option>
+                  <option value="created_desc">Recently created</option>
+                </select>
+              </div>
+              <span id="reminders-count-meta" class="muted-meta"></span>
+            </div>
+
+            <div class="panel table-panel">
+              <div id="reminders-list-container"></div>
+            </div>
+          </section>
+
+          <!-- View: Admin Users -->
+          <section id="view-admin-users" class="view-section hidden" aria-label="User Governance">
+            <div class="toolbar">
+              <div class="toolbar-group">
+                <div class="segmented-inline" role="group" aria-label="Filter users by status">
+                  <button type="button" class="seg-inline active" data-admin-status="">All</button>
+                  <button type="button" class="seg-inline" data-admin-status="active">Active</button>
+                  <button type="button" class="seg-inline" data-admin-status="suspended">Suspended</button>
+                </div>
+              </div>
+              <span class="muted-meta">Role isolation active — CRM client records are inaccessible from admin accounts</span>
+            </div>
+            <div class="panel table-panel">
+              <div id="admin-users-table"></div>
+            </div>
+          </section>
+
+          <!-- View: Admin Audit Trail -->
+          <section id="view-admin-audit" class="view-section hidden" aria-label="Audit Trail">
+            <div class="toolbar">
+              <div class="toolbar-group">
+                <div class="segmented-inline" role="group" aria-label="Filter audit outcome">
+                  <button type="button" class="seg-inline active" data-audit-outcome="">All</button>
+                  <button type="button" class="seg-inline" data-audit-outcome="success">Success</button>
+                  <button type="button" class="seg-inline" data-audit-outcome="failure">Failure</button>
+                  <button type="button" class="seg-inline" data-audit-outcome="denied">Denied</button>
+                </div>
+              </div>
+              <span class="muted-meta">PII and CRM notes are stripped from audit records</span>
+            </div>
+            <div class="panel table-panel">
+              <div id="admin-audit-table"></div>
+            </div>
+          </section>
+
+          <!-- View: Admin CloudWatch Logs -->
+          <section id="view-admin-logs" class="view-section hidden" aria-label="CloudWatch Logs">
+            <div class="toolbar">
+              <div class="toolbar-group">
+                <select id="admin-logs-service" class="select-compact" aria-label="Filter CloudWatch log service">
+                  <option value="all">All Lambda Services</option>
+                  <option value="pipeline-lambda">pipeline-lambda</option>
+                  <option value="clients-auth-lambda">clients-auth-lambda</option>
+                  <option value="reminders-dashboard-lambda">reminders-dashboard-lambda</option>
+                  <option value="local-api-gateway">local-api-gateway</option>
+                </select>
+                <div class="segmented-inline" role="group" aria-label="Filter log level">
+                  <button type="button" class="seg-inline active" data-log-level="">All</button>
+                  <button type="button" class="seg-inline" data-log-level="info">Info</button>
+                  <button type="button" class="seg-inline" data-log-level="warn">Warn</button>
+                  <button type="button" class="seg-inline" data-log-level="error">Error</button>
+                </div>
+                <button type="button" id="btn-refresh-logs" class="btn btn-secondary btn-sm">Refresh</button>
+              </div>
+              <span id="admin-logs-meta" class="muted-meta">Sanitized CloudWatch log streams</span>
+            </div>
+            <div class="panel table-panel">
+              <div id="admin-logs-table"></div>
+            </div>
+          </section>
+        </main>
+      </div>
+    </div>
+
+    <!-- Slide-Over Client Detail Drawer (Timeline + Proposals) -->
+    <div id="drawer-backdrop" class="drawer-backdrop hidden"></div>
+    <aside id="client-drawer" class="drawer hidden" aria-label="Client details">
+      <div class="drawer-header">
+        <div>
+          <h2 id="drawer-client-name" class="drawer-title"></h2>
+          <div id="drawer-client-meta" class="muted-meta"></div>
+        </div>
+        <button type="button" id="btn-close-drawer" class="btn btn-ghost">Close</button>
+      </div>
+      <div id="drawer-body" class="drawer-body"></div>
+    </aside>
+
+    <!-- Reusable Modal Dialog -->
+    <div id="modal-backdrop" class="modal-backdrop hidden">
+      <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <div class="modal-header">
+          <h2 id="modal-title"></h2>
+          <button type="button" id="btn-close-modal" class="btn btn-ghost">Close</button>
+        </div>
+        <div id="modal-error" class="inline-alert error hidden" role="alert"></div>
+        <div id="modal-body" class="modal-body"></div>
+      </div>
+    </div>
+
+    <script type="module" src="./js/app.js"></script>
+  </body>
+</html>
