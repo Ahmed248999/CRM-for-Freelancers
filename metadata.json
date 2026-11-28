@@ -2,5 +2,5 @@
   "name": "Freelancer CRM",
   "description": "Cloud-native Freelancer CRM with serverless Lambda microservices, Neon PostgreSQL, DynamoDB currency caching, and defense-in-depth security controls.",
   "requestFramePermissions": [],
-  "majorCapabilities": []
+  
 }
