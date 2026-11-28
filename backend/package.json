@@ -4,9 +4,6 @@
   "private": true,
   "type": "module",
   "description": "Serverless Lambda microservices for Freelancer CRM (Pipeline, Clients/Auth/Admin, Reminders/Dashboard)",
-  "scripts": {
-    "seed": "node migrations/seed.js"
-  },
   "dependencies": {
     "@aws-sdk/client-cloudwatch-logs": "^3.1179.0",
     "@aws-sdk/client-dynamodb": "^3.1178.0",

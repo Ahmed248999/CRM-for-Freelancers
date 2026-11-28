@@ -36,8 +36,7 @@ Production-structured **Cloud Computing & Cloud Security** project implementing 
 ├── backend/
 │   ├── package.json                              # Standalone Lambda runtime dependencies
 │   ├── migrations/
-│   │   ├── 001_init.sql                          # 10 Neon PostgreSQL tables with FKs, checks, and indexes
-│   │   └── seed.js                               # Idempotent demo/test dataset seeder (npm run seed)
+│   │   └── 001_init.sql                          # 10 Neon PostgreSQL tables with FKs, checks, and indexes
 │   ├── shared/                                   # Layered shared infrastructure
 │   │   ├── config/
 │   │   │   ├── db.js                             # Neon PostgreSQL TLS pool (sslmode=require) & ACID transactions
@@ -188,12 +187,7 @@ When finished, the script prints both local endpoints:
 
 ---
 
-### Step 5: Seed Demo Data & Verify Provisioned Floci Services
-Seed realistic demo accounts, clients, deals, proposals, and reminders (idempotent):
-```bash
-npm run seed
-```
-
+### Step 5: Verify Provisioned Floci Services
 Run the automated Floci / deployment test suite (checks all AWS services including **CloudWatch Logs store & retrieve**, S3 ES module MIME types, injected `js/config.js` API Gateway URL, CORS, CSRF, brute-force `429`, IDOR isolation, RBAC, optimistic concurrency `409`, and external ExchangeRate-API):
 ```bash
 npm run test:deploy

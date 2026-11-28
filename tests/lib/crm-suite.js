@@ -907,7 +907,7 @@ export async function runCrmHttpSuite({
         }
       }
       throw new Error(
-        `Admin login failed (HTTP ${lastStatus}). Set TEST_ADMIN_EMAIL and TEST_ADMIN_PASSWORD in .env (or run: npm run seed).`
+        `Admin login failed (HTTP ${lastStatus}). Set TEST_ADMIN_EMAIL and TEST_ADMIN_PASSWORD in .env.`
       );
     });
   }

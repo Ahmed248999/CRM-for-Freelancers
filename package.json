@@ -6,7 +6,6 @@
   "scripts": {
     "dev": "node server.js",
     "start": "node server.js",
-    "seed": "node backend/migrations/seed.js",
     "test": "node tests/test-local.js",
     "test:local": "node tests/test-local.js",
     "test:deploy": "node tests/test-deploy.js",
