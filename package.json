@@ -1,0 +1,33 @@
+{
+  "name": "freelancer-crm",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js",
+    "seed": "node backend/migrations/seed.js",
+    "test": "node tests/test-local.js",
+    "test:local": "node tests/test-local.js",
+    "test:deploy": "node tests/test-deploy.js",
+    "build": "node -e \"import('node:fs').then(fs => { fs.rmSync('dist', { recursive: true, force: true }); fs.cpSync('frontend', 'dist', { recursive: true }); })\"",
+    "clean": "rm -rf dist .build",
+    "lint": "node --check server.js && find backend frontend/js tests -name '*.js' -print0 | xargs -0 -n1 node --check"
+  },
+  "dependencies": {
+    "@aws-sdk/client-cloudwatch-logs": "^3.1179.0",
+    "@aws-sdk/client-dynamodb": "^3.1178.0",
+    "@aws-sdk/client-secrets-manager": "^3.1178.0",
+    "@aws-sdk/client-sns": "^3.1178.0",
+    "@aws-sdk/lib-dynamodb": "^3.1178.0",
+    "bcryptjs": "^3.0.3",
+    "cookie-parser": "^1.4.7",
+    "dotenv": "^17.2.3",
+    "express": "^4.21.2",
+    "pg": "^8.23.1",
+    "serverless-http": "^4.0.0"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.0"
+  }
+}

@@ -1,0 +1,19 @@
+services:
+  floci:
+    image: floci/floci:latest
+    container_name: freelancer-crm-floci
+    ports:
+      - "4566:4566"
+    environment:
+      - FLOCI_DEFAULT_REGION=us-east-1
+      - FLOCI_STORAGE_MODE=persistent
+      - FLOCI_DATA_DIR=/var/lib/floci
+      - FLOCI_LOG_LEVEL=info
+      - FLOCI_RUN_AS_ROOT=true
+      - DOCKER_HOST=unix:///var/run/docker.sock
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - "/var/run/docker.sock:/var/run/docker.sock"
+      - "./floci-data:/var/lib/floci"
+    restart: unless-stopped
