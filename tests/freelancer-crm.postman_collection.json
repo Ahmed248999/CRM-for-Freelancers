@@ -1,0 +1,646 @@
+{
+  "info": {
+    "name": "Freelancer CRM — Functional & Security Test Suite",
+    "description": "End-to-end CRUD, cross-service triggers, optimistic concurrency, and 8 automated Cloud Security tests for Freelancer CRM.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000" },
+    { "key": "allowedOrigin", "value": "http://localhost:3000" },
+    { "key": "runId", "value": "1001" },
+    { "key": "freelancerAEmail", "value": "alice.{{runId}}@studio.example" },
+    { "key": "freelancerBEmail", "value": "bob.{{runId}}@studio.example" },
+    { "key": "adminEmail", "value": "secadmin.{{runId}}@org.example" },
+    { "key": "password", "value": "StrongPass!2026" },
+    { "key": "clientAId", "value": "" },
+    { "key": "dealAId", "value": "" },
+    { "key": "reminderAId", "value": "" },
+    { "key": "adminUserId", "value": "" },
+    { "key": "freelancerACookie", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "01. Functional CRUD & Triggers",
+      "item": [
+        {
+          "name": "Health Check (200 OK)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/health"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Health returns 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Database connected', () => pm.expect(body.database).to.eql('connected'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Register Freelancer A (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Origin", "value": "{{allowedOrigin}}" },
+              { "key": "X-Requested-With", "value": "Fetch" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"full_name\": \"Alice Designer\",\n  \"email\": \"{{freelancerAEmail}}\",\n  \"password\": \"{{password}}\",\n  \"base_currency\": \"USD\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/register"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Registered Freelancer A', () => pm.response.to.have.status(201));",
+                  "const setCookie = pm.response.headers.get('Set-Cookie') || '';",
+                  "pm.test('Sets HttpOnly cookie', () => pm.expect(setCookie).to.include('HttpOnly'));",
+                  "const match = setCookie.match(/crm_session=([^;]+)/);",
+                  "if (match) pm.collectionVariables.set('freelancerACookie', 'crm_session=' + match[1]);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Lead for Freelancer A (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Origin", "value": "{{allowedOrigin}}" },
+              { "key": "X-Requested-With", "value": "Fetch" },
+              { "key": "Cookie", "value": "{{freelancerACookie}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Acme Prospect\",\n  \"company\": \"Acme Corp\",\n  \"email\": \"cto@acme.example\",\n  \"type\": \"lead\"\n}"
+            },
+            "url": "{{baseUrl}}/api/clients"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Lead created', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('clientAId', pm.response.json().client.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Deal in EUR (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Origin", "value": "{{allowedOrigin}}" },
+              { "key": "X-Requested-With", "value": "Fetch" },
+              { "key": "Cookie", "value": "{{freelancerACookie}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"client_id\": \"{{clientAId}}\",\n  \"title\": \"Cloud Security Audit\",\n  \"amount\": 5000,\n  \"currency\": \"EUR\",\n  \"stage\": \"New\"\n}"
+            },
+            "url": "{{baseUrl}}/api/deals"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Deal created', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('dealAId', pm.response.json().deal.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Trigger 2: Move Deal to Negotiating (Auto 3-Day Reminder + SNS)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Origin", "value": "{{allowedOrigin}}" },
+              { "key": "X-Requested-With", "value": "Fetch" },
+              { "key": "Cookie", "value": "{{freelancerACookie}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expected_from_stage\": \"New\",\n  \"to_stage\": \"Negotiating\"\n}"
+            },
+            "url": "{{baseUrl}}/api/deals/{{dealAId}}/stage"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Moved to Negotiating', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Auto reminder created', () => pm.expect(body.triggers.auto_reminder).to.be.an('object'));",
+                  "pm.collectionVariables.set('reminderAId', body.triggers.auto_reminder.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Optimistic Concurrency Check (Stale Stage -> 409 Conflict)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Origin", "value": "{{allowedOrigin}}" },
+              { "key": "X-Requested-With", "value": "Fetch" },
+              { "key": "Cookie", "value": "{{freelancerACookie}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expected_from_stage\": \"New\",\n  \"to_stage\": \"Won\"\n}"
+            },
+            "url": "{{baseUrl}}/api/deals/{{dealAId}}/stage"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Returns 409 Conflict on stale stage', () => pm.response.to.have.status(409));",
+                  "pm.test('Standardized error format', () => pm.expect(pm.response.json().error.code).to.eql('STAGE_CONFLICT'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Trigger 1: Move Deal to Won (Promotes Lead -> Client + Logs Interaction)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Origin", "value": "{{allowedOrigin}}" },
+              { "key": "X-Requested-With", "value": "Fetch" },
+              { "key": "Cookie", "value": "{{freelancerACookie}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expected_from_stage\": \"Negotiating\",\n  \"to_stage\": \"Won\"\n}"
+            },
+            "url": "{{baseUrl}}/api/deals/{{dealAId}}/stage"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Moved to Won', () => pm.response.to.have.status(200));",
+                  "pm.test('Lead promoted to client', () => pm.expect(pm.response.json().triggers.client_promoted_to_client).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Valid HTTPS Proposal (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Origin", "value": "{{allowedOrigin}}" },
+              { "key": "X-Requested-With", "value": "Fetch" },
+              { "key": "Cookie", "value": "{{freelancerACookie}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"client_id\": \"{{clientAId}}\",\n  \"deal_id\": \"{{dealAId}}\",\n  \"title\": \"Signed SOW\",\n  \"document_url\": \"https://docs.example.com/sow-2026.pdf\",\n  \"amount\": 5000,\n  \"currency\": \"EUR\"\n}"
+            },
+            "url": "{{baseUrl}}/api/proposals"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTPS proposal accepted', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Complete Reminder (Logs follow_up Interaction)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Origin", "value": "{{allowedOrigin}}" },
+              { "key": "X-Requested-With", "value": "Fetch" },
+              { "key": "Cookie", "value": "{{freelancerACookie}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"status\": \"completed\" }"
+            },
+            "url": "{{baseUrl}}/api/reminders/{{reminderAId}}/status"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Reminder completed', () => pm.response.to.have.status(200));",
+                  "pm.test('Logged follow_up interaction', () => pm.expect(pm.response.json().logged_interaction.type).to.eql('follow_up'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Analytics Dashboard (200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Cookie", "value": "{{freelancerACookie}}" }
+            ],
+            "url": "{{baseUrl}}/api/dashboard"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Dashboard returns 200', () => pm.response.to.have.status(200));",
+                  "const dash = pm.response.json().dashboard;",
+                  "pm.test('Win conversion rate computed', () => pm.expect(dash.metrics.win_loss_conversion_rate).to.eql(100));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02. Automated Security Tests (8 Controls)",
+      "item": [
+        {
+          "name": "SEC-01: Unauthenticated Access -> 401",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/clients"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('SEC-01: Blocks unauthenticated request with 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Standardized error shape', () => pm.expect(pm.response.json().error.code).to.eql('UNAUTHENTICATED'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SEC-02a: Register Freelancer B (Attacker Setup)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Origin", "value": "{{allowedOrigin}}" },
+              { "key": "X-Requested-With", "value": "Fetch" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"full_name\": \"Bob Freelancer\",\n  \"email\": \"{{freelancerBEmail}}\",\n  \"password\": \"{{password}}\",\n  \"base_currency\": \"USD\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/register"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Freelancer B registered', () => pm.response.to.have.status(201));",
+                  "const match = (pm.response.headers.get('Set-Cookie') || '').match(/crm_session=([^;]+)/);",
+                  "if (match) pm.collectionVariables.set('freelancerBCookie', 'crm_session=' + match[1]);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SEC-02b: IDOR Cross-Tenant Read Client A as User B -> 404",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Cookie", "value": "{{freelancerBCookie}}" }
+            ],
+            "url": "{{baseUrl}}/api/clients/{{clientAId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('SEC-02: IDOR attempt returns 404 Not Found', () => pm.response.to.have.status(404));",
+                  "pm.test('Does not leak record existence', () => pm.expect(pm.response.json().error.code).to.eql('CLIENT_NOT_FOUND'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SEC-03a: Bootstrap Admin Account",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Origin", "value": "{{allowedOrigin}}" },
+              { "key": "X-Requested-With", "value": "Fetch" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"full_name\": \"Security Admin\",\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{password}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/bootstrap-admin"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Admin created or already exists', () => pm.expect([201, 409]).to.include(pm.response.code));",
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('adminUserId', pm.response.json().user.id);",
+                  "  const match = (pm.response.headers.get('Set-Cookie') || '').match(/crm_session=([^;]+)/);",
+                  "  if (match) pm.collectionVariables.set('adminCookie', 'crm_session=' + match[1]);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SEC-03b: Admin RBAC Isolation (Admin Accessing CRM Clients -> 403)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Cookie", "value": "{{adminCookie}}" }
+            ],
+            "url": "{{baseUrl}}/api/clients"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('SEC-03: Admin blocked from CRM tables with 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Error code FORBIDDEN_ROLE', () => pm.expect(pm.response.json().error.code).to.eql('FORBIDDEN_ROLE'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SEC-04: Brute-Force Login Throttling (6th Attempt -> 429)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Origin", "value": "{{allowedOrigin}}" },
+              { "key": "X-Requested-With", "value": "Fetch" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"bruteforce.{{runId}}@target.example\",\n  \"password\": \"WrongPassword#6\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/login"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const url = pm.collectionVariables.get('baseUrl') + '/api/auth/login';",
+                  "const origin = pm.collectionVariables.get('allowedOrigin');",
+                  "const targetEmail = 'bruteforce.' + pm.collectionVariables.get('runId') + '@target.example';",
+                  "for (let i = 1; i <= 5; i++) {",
+                  "  pm.sendRequest({",
+                  "    url, method: 'POST',",
+                  "    header: { 'Content-Type': 'application/json', 'Origin': origin, 'X-Requested-With': 'Fetch' },",
+                  "    body: { mode: 'raw', raw: JSON.stringify({ email: targetEmail, password: 'WrongPassword#' + i }) }",
+                  "  }, () => {});",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('SEC-04: Throttled after 5 failed attempts with 429', () => pm.response.to.have.status(429));",
+                  "pm.test('Error code TOO_MANY_REQUESTS', () => pm.expect(pm.response.json().error.code).to.eql('TOO_MANY_REQUESTS'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SEC-05: CSRF / Unauthorized Origin Attack -> 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Origin", "value": "https://evil-csrf.attacker.example" },
+              { "key": "Cookie", "value": "{{freelancerACookie}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"CSRF Injected Client\"\n}"
+            },
+            "url": "{{baseUrl}}/api/clients"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('SEC-05: Cross-origin CSRF blocked with 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Origin forbidden error code', () => pm.expect(pm.response.json().error.code).to.eql('CSRF_ORIGIN_FORBIDDEN'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SEC-06: Stored XSS / javascript: Proposal URL -> 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Origin", "value": "{{allowedOrigin}}" },
+              { "key": "X-Requested-With", "value": "Fetch" },
+              { "key": "Cookie", "value": "{{freelancerACookie}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"client_id\": \"{{clientAId}}\",\n  \"title\": \"XSS Payload Proposal\",\n  \"document_url\": \"javascript:alert(document.cookie)\",\n  \"amount\": 100,\n  \"currency\": \"USD\"\n}"
+            },
+            "url": "{{baseUrl}}/api/proposals"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('SEC-06: javascript: URL rejected with 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Error code INVALID_PROPOSAL_URL', () => pm.expect(pm.response.json().error.code).to.eql('INVALID_PROPOSAL_URL'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SEC-07a: SQL Injection in Sort Parameter -> 400",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Cookie", "value": "{{freelancerACookie}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/clients?sort=name;DROP TABLE clients--",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "clients"],
+              "query": [
+                { "key": "sort", "value": "name;DROP TABLE clients--" }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('SEC-07a: SQLi sort rejected with 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Error code INVALID_SORT_PARAMETER', () => pm.expect(pm.response.json().error.code).to.eql('INVALID_SORT_PARAMETER'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SEC-07b: SQL Injection in Search Parameter -> 400",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Cookie", "value": "{{freelancerACookie}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/clients?search=' OR 1=1--",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "clients"],
+              "query": [
+                { "key": "search", "value": "' OR 1=1--" }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('SEC-07b: SQLi search rejected with 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Error code INVALID_SEARCH_QUERY', () => pm.expect(pm.response.json().error.code).to.eql('INVALID_SEARCH_QUERY'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SEC-08a: Logout Freelancer A (Revoke Session Hash in PG)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Origin", "value": "{{allowedOrigin}}" },
+              { "key": "X-Requested-With", "value": "Fetch" },
+              { "key": "Cookie", "value": "{{freelancerACookie}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "url": "{{baseUrl}}/api/auth/logout"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Logout succeeds with 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SEC-08b: Session Revocation Replay -> 401",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Cookie", "value": "{{freelancerACookie}}" }
+            ],
+            "url": "{{baseUrl}}/api/auth/me"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('SEC-08: Revoked session cookie rejected with 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Error code SESSION_INVALID', () => pm.expect(pm.response.json().error.code).to.eql('SESSION_INVALID'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

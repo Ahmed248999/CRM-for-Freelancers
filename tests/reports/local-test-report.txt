@@ -1,0 +1,1715 @@
+==============================================================================
+Freelancer CRM — Local Full-Stack Security, Internal & External Test Suite
+Generated At: 2026-11-28T09:32:59.465Z
+Report File : /app/applet/tests/reports/local-test-report.txt
+==============================================================================
+
+==> A. Static Codebase Security Audit (Internal)
+  [PASS] Frontend enforces zero innerHTML/outerHTML/document.write and zero browser-storage tokens — 9 frontend files verified clean
+    [Exchange] INTERNAL staticAudit(frontend/) -> HTTP OK
+    JSON Sent:
+      {
+        "directory": "frontend",
+        "rules": [
+          "innerHTML",
+          "outerHTML",
+          "document.write",
+          "localStorage",
+          "sessionStorage",
+          "eval()"
+        ]
+      }
+    JSON Received:
+      {
+        "files_scanned": 9,
+        "violations": 0
+      }
+  [PASS] Backend contains zero hardcoded secret literals and zero eval/Function execution — 35 backend files verified clean
+    [Exchange] INTERNAL staticAudit(backend/) -> HTTP OK
+    JSON Sent:
+      {
+        "directory": "backend",
+        "rules": [
+          "eval()",
+          "new Function",
+          "hardcoded AWS key",
+          "hardcoded sk- key"
+        ]
+      }
+    JSON Received:
+      {
+        "files_scanned": 35,
+        "violations": 0
+      }
+
+==> B. Internal Unit Tests (Security, Validation, CloudWatch & Lambda Handlers)
+  [PASS] sanitizeForLog redacts credentials, cookies, tokens, secrets & PII recursively
+    [Exchange] INTERNAL sanitizeForLog(payload) -> HTTP OK
+    JSON Sent:
+      {
+        "password": "MySecretPassword123!",
+        "cookie": "crm_session=abcdef123456",
+        "authorization": "Bearer secret-jwt",
+        "nested": {
+          "api_key": "live-api-key-999",
+          "notes": "Private client deal notes",
+          "email": "private@client.dev",
+          "safeField": "allowed-value"
+        },
+        "longText": "<string length=400>"
+      }
+    JSON Received:
+      {
+        "password": "[REDACTED]",
+        "cookie": "[REDACTED]",
+        "authorization": "[REDACTED]",
+        "nested": {
+          "api_key": "[REDACTED]",
+          "notes": "[REDACTED]",
+          "email": "[REDACTED]",
+          "safeField": "allowed-value"
+        },
+        "longText": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx...[TRUNCATED]"
+      }
+  [PASS] hashSessionToken produces deterministic 64-char HMAC-SHA256 & SHA-256 digests
+    [Exchange] INTERNAL hashSessionToken(rawToken, secret) -> HTTP OK
+    JSON Sent:
+      {
+        "rawToken": "raw-token-abc",
+        "secretProvided": true
+      }
+    JSON Received:
+      {
+        "hmac_sha256": "a579c42367d6278248cf2f794ae2ed41cfb1104cf0c95df868601c95b7818bdf",
+        "sha256": "c9c9c8cf9bc8df38c60e0b0614dce060de18d32c26b1a638e2c2eda736e90104",
+        "distinct": true
+      }
+  [PASS] validation.js enforces strict email, UUID, amount, currency, sort & https:// URL rules
+    [Exchange] INTERNAL validation.js checks -> HTTP OK
+    JSON Sent:
+      {
+        "email": "  USER@Example.COM ",
+        "uuid": "11111111-2222-3333-4444-555555555555",
+        "amount": "125.456",
+        "currency": "eur",
+        "httpsUrl": "https://docs.example.com/p.pdf",
+        "maliciousUrl": "javascript:alert(1)",
+        "sqliSort": "name; DROP TABLE users--",
+        "sqliSearch": "' UNION SELECT password_hash FROM users --"
+      }
+    JSON Received:
+      {
+        "normalized_email": "user@example.com",
+        "uuid": "11111111-2222-3333-4444-555555555555",
+        "amount": 125.46,
+        "currency": "EUR",
+        "httpsUrl": "https://docs.example.com/p.pdf",
+        "blocked_javascript_url": true,
+        "blocked_sqli_sort": true,
+        "blocked_sqli_search": true
+      }
+  [PASS] CloudWatch logger stores sanitized logs and retrieves them cleanly — source=memory_buffer, group=/aws/lambda/reminders-dashboard-lambda
+    [Exchange] INTERNAL cloudwatch.store -> retrieveCloudWatchLogs() -> HTTP OK
+    JSON Sent:
+      {
+        "service": "reminders-dashboard-lambda",
+        "event": "test.cloudwatch_roundtrip",
+        "meta": {
+          "testRun": "local-unit",
+          "password": "DO_NOT_LEAK_PASSWORD",
+          "cookie": "crm_session=DO_NOT_LEAK_COOKIE"
+        }
+      }
+    JSON Received:
+      {
+        "source": "memory_buffer",
+        "log_groups": [
+          "/aws/lambda/reminders-dashboard-lambda"
+        ],
+        "latest_entry": {
+          "timestamp": "2026-11-28T09:32:59.479Z",
+          "level": "info",
+          "service": "reminders-dashboard-lambda",
+          "event": "test.cloudwatch_roundtrip",
+          "testRun": "local-unit",
+          "password": "[REDACTED]",
+          "cookie": "[REDACTED]",
+          "logGroupName": "/aws/lambda/reminders-dashboard-lambda"
+        }
+      }
+  [PASS] Direct Lambda Handler: API Gateway stage-prefix health & Amazon SNS event consumer
+    [Exchange #1] INTERNAL Lambda reminders-dashboard-lambda (API Gateway Proxy Event) -> HTTP OK
+    JSON Sent:
+      {
+        "httpMethod": "GET",
+        "path": "/restapis/localtest/prod/_user_request_/api/health",
+        "headers": {
+          "accept": "application/json",
+          "host": "localhost:4566"
+        },
+        "queryStringParameters": null,
+        "body": "",
+        "isBase64Encoded": false,
+        "requestContext": {
+          "httpMethod": "GET",
+          "stage": "prod",
+          "identity": {}
+        }
+      }
+    JSON Received:
+      {
+        "statusCode": 200,
+        "body": {
+          "status": "ok",
+          "service": "reminders-dashboard-lambda",
+          "database": "connected",
+          "latency_ms": 2,
+          "timestamp": "2026-11-28T09:33:03.956Z"
+        }
+      }
+    [Exchange #2] INTERNAL Lambda reminders-dashboard-lambda (Amazon SNS Event) -> HTTP OK
+    JSON Sent:
+      {
+        "Records": [
+          {
+            "EventSource": "aws:sns",
+            "Sns": {
+              "MessageId": "unit-msg-001",
+              "TopicArn": "arn:aws:sns:us-east-1:000000000000:ReminderAlertsTopic",
+              "Message": "{\"eventType\":\"DEAL_NEGOTIATING_REMINDER_CREATED\",\"dealId\":\"11111111-1111-1111-1111-111111111111\",\"reminderId\":\"22222222-2222-2222-2222-222222222222\",\"dueAt\":\"2026-11-29T09:33:03.962Z\"}"
+            }
+          }
+        ]
+      }
+    JSON Received:
+      {
+        "statusCode": 200,
+        "body": {
+          "processed": 1
+        }
+      }
+
+==> C. External API Verification (ExchangeRate-API & Currency Conversion)
+  [PASS] currency.js resolves multi-currency exchange rates & converts USD -> EUR accurately — source=baseline_fallback, 1000 USD = 920 EUR
+    [Exchange] INTERNAL getExchangeRates(EUR) + convertToBaseCurrency(1000, USD, EUR) -> HTTP OK
+    JSON Sent:
+      {
+        "baseCurrency": "EUR",
+        "amount": 1000,
+        "fromCurrency": "USD"
+      }
+    JSON Received:
+      {
+        "source": "baseline_fallback",
+        "fetchedAt": "2026-11-28T09:33:03.963Z",
+        "usd_rate_per_eur": 1.086957,
+        "converted_eur": 920
+      }
+  [PASS] External ExchangeRate-API HTTPS endpoint reachable — public endpoint reachable (configure EXCHANGE_RATE_API_KEY in .env for v6)
+    [Exchange] GET https://open.er-api.com/v6/latest/USD -> HTTP 200
+    JSON Sent:
+      null
+    JSON Received:
+      {
+        "result": "success",
+        "base_code": "USD",
+        "sample_rates": {
+          "EUR": 0.913612,
+          "GBP": 0.76304,
+          "EGP": 54.821488
+        }
+      }
+
+==> D. Live Local Server E2E (Security, Internal APIs, External APIs & CloudWatch)
+  [PASS] Spawned isolated local server for E2E verification — http://127.0.0.1:3099
+
+==> 1. Health, Security Headers & Frontend Delivery
+  [PASS] GET /api/health returns 200 with connected PostgreSQL DB — latency 1ms
+    [Exchange] GET /api/health -> HTTP 200
+    JSON Sent:
+      null
+    JSON Received:
+      {
+        "status": "ok",
+        "service": "reminders-dashboard-lambda",
+        "database": "connected",
+        "latency_ms": 1,
+        "timestamp": "2026-11-28T09:33:09.607Z"
+      }
+  [PASS] API responses enforce security headers and hide X-Powered-By
+    [Exchange] GET /api/health -> HTTP 200
+    JSON Sent:
+      null
+    JSON Received:
+      {
+        "status": "ok",
+        "service": "reminders-dashboard-lambda",
+        "database": "connected",
+        "latency_ms": 1,
+        "timestamp": "2026-11-28T09:33:09.613Z"
+      }
+  [PASS] Static frontend serves index.html, ES modules, and valid js/config.js — http://127.0.0.1:3099/index.html
+    [Exchange] INTERNAL GET http://127.0.0.1:3099/{index.html,js/app.js,js/config.js} -> HTTP OK
+    JSON Sent:
+      {
+        "frontendUrl": "http://127.0.0.1:3099"
+      }
+    JSON Received:
+      {
+        "index_status": 200,
+        "app_js_status": 200,
+        "app_js_content_type": "application/javascript; charset=utf-8",
+        "config_js_preview": "// Static runtime API endpoint configuration (zero inline scripts).\n// Local Express (server.js) uses same-origin relative URLs ('').\n// setup-floci.sh writes the deployed Floci API Gateway base URL into a staged\n// copy of this file before syncing to Amazon S3.\n\nexport const API_BASE = '';"
+      }
+
+==> 2. CORS Allowlist, CSRF Defense-in-Depth & Payload Limits
+  [PASS] CORS preflight allows trusted Origin with credentials (never wildcard *)
+    [Exchange] OPTIONS /api/auth/login -> HTTP 204
+    JSON Sent:
+      null
+    JSON Received:
+      null
+  [PASS] CORS preflight blocks untrusted Origin with 403
+    [Exchange] OPTIONS /api/auth/login -> HTTP 403
+    JSON Sent:
+      null
+    JSON Received:
+      {
+        "error": {
+          "code": "CORS_ORIGIN_FORBIDDEN",
+          "message": "Origin is not permitted by CORS policy."
+        }
+      }
+  [PASS] CSRF guard blocks POST with untrusted Origin (403)
+    [Exchange] POST /api/auth/login -> HTTP 403
+    JSON Sent:
+      {
+        "email": "x@example.com",
+        "password": "Password123!"
+      }
+    JSON Received:
+      {
+        "error": {
+          "code": "CSRF_ORIGIN_FORBIDDEN",
+          "message": "Missing or unauthorized Origin header for state-changing request."
+        }
+      }
+  [PASS] CSRF guard blocks POST missing X-Requested-With: Fetch (403)
+    [Exchange] POST /api/auth/login -> HTTP 403
+    JSON Sent:
+      {
+        "email": "x@example.com",
+        "password": "Password123!"
+      }
+    JSON Received:
+      {
+        "error": {
+          "code": "CSRF_HEADER_REQUIRED",
+          "message": "Missing or invalid X-Requested-With header."
+        }
+      }
+  [PASS] CSRF guard blocks POST with non-JSON Content-Type (403)
+    [Exchange] POST /api/auth/login -> HTTP 403
+    JSON Sent:
+      email=test@example.com
+    JSON Received:
+      {
+        "error": {
+          "code": "CSRF_CONTENT_TYPE_INVALID",
+          "message": "State-changing requests must send Content-Type: application/json."
+        }
+      }
+  [PASS] Payload size limit rejects JSON > 100 KB (413)
+    [Exchange] POST /api/auth/login -> HTTP 413
+    JSON Sent:
+      {
+        "_truncated": true,
+        "length_bytes": 117792,
+        "preview": "{\"email\":\"a@b.co\",\"password\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx..."
+      }
+    JSON Received:
+      {
+        "error": {
+          "code": "PAYLOAD_TOO_LARGE",
+          "message": "Request JSON payload exceeds the 100 KB limit."
+        }
+      }
+
+==> 3. Auth, HttpOnly Session Cookies, Revocation & Brute-Force Protection
+  [PASS] All protected endpoints reject unauthenticated requests with 401 — 10 routes verified
+    [Exchange #1] GET /api/auth/me -> HTTP 401
+    JSON Sent:
+      null
+    JSON Received:
+      {
+        "error": {
+          "code": "UNAUTHENTICATED",
+          "message": "Authentication is required to access this resource."
+        }
+      }
+    [Exchange #2] GET /api/clients -> HTTP 401
+    JSON Sent:
+      null
+    JSON Received:
+      {
+        "error": {
+          "code": "UNAUTHENTICATED",
+          "message": "Authentication is required to access this resource."
+        }
+      }
+    [Exchange #3] GET /api/interactions -> HTTP 401
+    JSON Sent:
+      null
+    JSON Received:
+      {
+        "error": {
+          "code": "UNAUTHENTICATED",
+          "message": "Authentication is required to access this resource."
+        }
+      }
+    [Exchange #4] GET /api/proposals -> HTTP 401
+    JSON Sent:
+      null
+    JSON Received:
+      {
+        "error": {
+          "code": "UNAUTHENTICATED",
+          "message": "Authentication is required to access this resource."
+        }
+      }
+    [Exchange #5] GET /api/deals -> HTTP 401
+    JSON Sent:
+      null
+    JSON Received:
+      {
+        "error": {
+          "code": "UNAUTHENTICATED",
+          "message": "Authentication is required to access this resource."
+        }
+      }
+    [Exchange #6] GET /api/reminders -> HTTP 401
+    JSON Sent:
+      null
+    JSON Received:
+      {
+        "error": {
+          "code": "UNAUTHENTICATED",
+          "message": "Authentication is required to access this resource."
+        }
+      }
+    [Exchange #7] GET /api/dashboard -> HTTP 401
+    JSON Sent:
+      null
+    JSON Received:
+      {
+        "error": {
+          "code": "UNAUTHENTICATED",
+          "message": "Authentication is required to access this resource."
+        }
+      }
+    [Exchange #8] GET /api/admin/users -> HTTP 401
+    JSON Sent:
+      null
+    JSON Received:
+      {
+        "error": {
+          "code": "UNAUTHENTICATED",
+          "message": "Authentication is required to access this resource."
+        }
+      }
+    [Exchange #9] GET /api/admin/audit-events -> HTTP 401
+    JSON Sent:
+      null
+    JSON Received:
+      {
+        "error": {
+          "code": "UNAUTHENTICATED",
+          "message": "Authentication is required to access this resource."
+        }
+      }
+    [Exchange #10] GET /api/admin/logs -> HTTP 401
+    JSON Sent:
+      null
+    JSON Received:
+      {
+        "error": {
+          "code": "UNAUTHENTICATED",
+          "message": "Authentication is required to access this resource."
+        }
+      }
+  [PASS] POST /api/auth/register rejects weak password (<8 chars) with 400
+    [Exchange] POST /api/auth/register -> HTTP 400
+    JSON Sent:
+      {
+        "email": "sec-a-1795858389602-2851b8@studio.dev",
+        "password": "123",
+        "full_name": "Weak Pass"
+      }
+    JSON Received:
+      {
+        "error": {
+          "code": "INVALID_PASSWORD",
+          "message": "Password must be between 8 and 128 characters long."
+        }
+      }
+  [PASS] POST /api/auth/register issues HttpOnly SameSite cookie & hides password_hash
+    [Exchange] POST /api/auth/register -> HTTP 201
+    JSON Sent:
+      {
+        "email": "sec-a-1795858389602-2851b8@studio.dev",
+        "password": "StrongPassA123!",
+        "full_name": "Security Tester Alpha",
+        "base_currency": "EUR"
+      }
+    JSON Received:
+      {
+        "user": {
+          "id": "9912b00a-f655-401b-a54b-5fdbab32757f",
+          "email": "sec-a-1795858389602-2851b8@studio.dev",
+          "full_name": "Security Tester Alpha",
+          "role": "freelancer",
+          "status": "active",
+          "base_currency": "EUR",
+          "created_at": "2026-11-28T09:33:10.187Z"
+        }
+      }
+  [PASS] Duplicate email registration blocked with 409
+    [Exchange] POST /api/auth/register -> HTTP 409
+    JSON Sent:
+      {
+        "email": "sec-a-1795858389602-2851b8@studio.dev",
+        "password": "StrongPassA123!",
+        "full_name": "Duplicate User"
+      }
+    JSON Received:
+      {
+        "error": {
+          "code": "EMAIL_ALREADY_REGISTERED",
+          "message": "An account with this email already exists."
+        }
+      }
+  [PASS] GET /api/auth/me validates session cookie & returns profile
+    [Exchange] GET /api/auth/me -> HTTP 200
+    JSON Sent:
+      null
+    JSON Received:
+      {
+        "user": {
+          "id": "9912b00a-f655-401b-a54b-5fdbab32757f",
+          "email": "sec-a-1795858389602-2851b8@studio.dev",
+          "full_name": "Security Tester Alpha",
+          "role": "freelancer",
+          "status": "active",
+          "base_currency": "EUR"
+        }
+      }
+  [PASS] POST /api/auth/logout revokes session in DB so replayed cookie fails (401)
+    [Exchange #1] POST /api/auth/logout -> HTTP 200
+    JSON Sent:
+      {}
+    JSON Received:
+      {
+        "logged_out": true
+      }
+    [Exchange #2] GET /api/auth/me -> HTTP 401
+    JSON Sent:
+      null
+    JSON Received:
+      {
+        "error": {
+          "code": "SESSION_INVALID",
+          "message": "Your session is invalid, expired, or has been revoked."
+        }
+      }
+  [PASS] POST /api/auth/login rotates session token on re-authentication
+    [Exchange] POST /api/auth/login -> HTTP 200
+    JSON Sent:
+      {
+        "email": "sec-a-1795858389602-2851b8@studio.dev",
+        "password": "StrongPassA123!"
+      }
+    JSON Received:
+      {
+        "user": {
+          "id": "9912b00a-f655-401b-a54b-5fdbab32757f",
+          "email": "sec-a-1795858389602-2851b8@studio.dev",
+          "full_name": "Security Tester Alpha",
+          "role": "freelancer",
+          "status": "active",
+          "base_currency": "EUR",
+          "created_at": "2026-11-28T09:33:10.187Z"
+        }
+      }
+  [PASS] DB-backed brute-force throttling locks out after 5 failed logins (429)
+    [Exchange #1] POST /api/auth/login -> HTTP 401
+    JSON Sent:
+      {
+        "email": "lockout-1795858389602-2851b8@studio.dev",
+        "password": "WrongPassword123!"
+      }
+    JSON Received:
+      {
+        "error": {
+          "code": "INVALID_CREDENTIALS",
+          "message": "Invalid email or password."
+        }
+      }
+    [Exchange #2] POST /api/auth/login -> HTTP 401
+    JSON Sent:
+      {
+        "email": "lockout-1795858389602-2851b8@studio.dev",
+        "password": "WrongPassword123!"
+      }
+    JSON Received:
+      {
+        "error": {
+          "code": "INVALID_CREDENTIALS",
+          "message": "Invalid email or password."
+        }
+      }
+    [Exchange #3] POST /api/auth/login -> HTTP 401
+    JSON Sent:
+      {
+        "email": "lockout-1795858389602-2851b8@studio.dev",
+        "password": "WrongPassword123!"
+      }
+    JSON Received:
+      {
+        "error": {
+          "code": "INVALID_CREDENTIALS",
+          "message": "Invalid email or password."
+        }
+      }
+    [Exchange #4] POST /api/auth/login -> HTTP 401
+    JSON Sent:
+      {
+        "email": "lockout-1795858389602-2851b8@studio.dev",
+        "password": "WrongPassword123!"
+      }
+    JSON Received:
+      {
+        "error": {
+          "code": "INVALID_CREDENTIALS",
+          "message": "Invalid email or password."
+        }
+      }
+    [Exchange #5] POST /api/auth/login -> HTTP 401
+    JSON Sent:
+      {
+        "email": "lockout-1795858389602-2851b8@studio.dev",
+        "password": "WrongPassword123!"
+      }
+    JSON Received:
+      {
+        "error": {
+          "code": "INVALID_CREDENTIALS",
+          "message": "Invalid email or password."
+        }
+      }
+    [Exchange #6] POST /api/auth/login -> HTTP 429
+    JSON Sent:
+      {
+        "email": "lockout-1795858389602-2851b8@studio.dev",
+        "password": "WrongPassword123!"
+      }
+    JSON Received:
+      {
+        "error": {
+          "code": "TOO_MANY_REQUESTS",
+          "message": "Too many failed login attempts. Please wait 15 minutes before trying again."
+        }
+      }
+
+==> 4. CRM Workflows, Cross-Lambda Integration & External Currency API
+  [PASS] clients-auth: POST /api/clients creates a lead (201)
+    [Exchange] POST /api/clients -> HTTP 201
+    JSON Sent:
+      {
+        "name": "Northwind Cloud Lead",
+        "company": "Northwind Labs",
+        "email": "cto@northwind.example",
+        "type": "lead",
+        "notes": "Interested in serverless migration"
+      }
+    JSON Received:
+      {
+        "client": {
+          "id": "3bf26554-2b01-4708-8963-f8fe107f745a",
+          "name": "Northwind Cloud Lead",
+          "company": "Northwind Labs",
+          "email": "cto@northwind.example",
+          "phone": null,
+          "type": "lead",
+          "notes": "Interested in serverless migration",
+          "created_at": "2026-11-28T09:33:13.178Z",
+          "updated_at": "2026-11-28T09:33:13.178Z"
+        }
+      }
+  [PASS] clients-auth: POST /api/interactions logs timeline entry (201)
+    [Exchange] POST /api/interactions -> HTTP 201
+    JSON Sent:
+      {
+        "client_id": "3bf26554-2b01-4708-8963-f8fe107f745a",
+        "type": "call",
+        "summary": "Discovery architecture review call"
+      }
+    JSON Received:
+      {
+        "interaction": {
+          "id": "be5c84d2-95fd-4db2-8ac0-38e4a0696657",
+          "client_id": "3bf26554-2b01-4708-8963-f8fe107f745a",
+          "deal_id": null,
+          "type": "call",
+          "summary": "Discovery architecture review call",
+          "occurred_at": "2026-11-28T09:33:13.185Z",
+          "created_at": "2026-11-28T09:33:13.185Z"
+        }
+      }
+  [PASS] clients-auth: POST /api/proposals blocks javascript:, http://, data: URLs & allows https://
+    [Exchange #1] POST /api/proposals -> HTTP 400
+    JSON Sent:
+      {
+        "client_id": "3bf26554-2b01-4708-8963-f8fe107f745a",
+        "title": "Malicious Proposal",
+        "document_url": "javascript:alert(1)",
+        "amount": 1000,
+        "currency": "USD"
+      }
+    JSON Received:
+      {
+        "error": {
+          "code": "INVALID_PROPOSAL_URL",
+          "message": "document_url must strictly start with https:// (http:// and javascript: URLs are prohibited)."
+        }
+      }
+    [Exchange #2] POST /api/proposals -> HTTP 400
+    JSON Sent:
+      {
+        "client_id": "3bf26554-2b01-4708-8963-f8fe107f745a",
+        "title": "Malicious Proposal",
+        "document_url": "http://insecure.example.com/proposal.pdf",
+        "amount": 1000,
+        "currency": "USD"
+      }
+    JSON Received:
+      {
+        "error": {
+          "code": "INVALID_PROPOSAL_URL",
+          "message": "document_url must strictly start with https:// (http:// and javascript: URLs are prohibited)."
+        }
+      }
+    [Exchange #3] POST /api/proposals -> HTTP 400
+    JSON Sent:
+      {
+        "client_id": "3bf26554-2b01-4708-8963-f8fe107f745a",
+        "title": "Malicious Proposal",
+        "document_url": "data:text/html,<script>alert(1)</script>",
+        "amount": 1000,
+        "currency": "USD"
+      }
+    JSON Received:
+      {
+        "error": {
+          "code": "INVALID_PROPOSAL_URL",
+          "message": "document_url must strictly start with https:// (http:// and javascript: URLs are prohibited)."
+        }
+      }
+    [Exchange #4] POST /api/proposals -> HTTP 201
+    JSON Sent:
+      {
+        "client_id": "3bf26554-2b01-4708-8963-f8fe107f745a",
+        "title": "Cloud Migration Scope v1",
+        "document_url": "https://docs.example.com/proposals/cloud-migration-v1.pdf",
+        "amount": 4800,
+        "currency": "USD"
+      }
+    JSON Received:
+      {
+        "proposal": {
+          "id": "070fac37-91fa-472f-8b11-b09478c1d8c8",
+          "client_id": "3bf26554-2b01-4708-8963-f8fe107f745a",
+          "deal_id": null,
+          "title": "Cloud Migration Scope v1",
+          "document_url": "https://docs.example.com/proposals/cloud-migration-v1.pdf",
+          "amount": 4800,
+          "currency": "USD",
+          "status": "sent",
+          "created_at": "2026-11-28T09:33:13.205Z",
+          "updated_at": "2026-11-28T09:33:13.205Z"
+        }
+      }
+  [PASS] pipeline: POST /api/deals creates multi-currency deal in USD (201)
+    [Exchange] POST /api/deals -> HTTP 201
+    JSON Sent:
+      {
+        "client_id": "3bf26554-2b01-4708-8963-f8fe107f745a",
+        "title": "Serverless CRM Buildout",
+        "amount": 5000,
+        "currency": "USD",
+        "stage": "New"
+      }
+    JSON Received:
+      {
+        "deal": {
+          "id": "1bbc7e93-af61-4444-a988-bc59f76a7677",
+          "owner_id": "9912b00a-f655-401b-a54b-5fdbab32757f",
+          "client_id": "3bf26554-2b01-4708-8963-f8fe107f745a",
+          "title": "Serverless CRM Buildout",
+          "amount": 5000,
+          "currency": "USD",
+          "stage": "New",
+          "expected_close_date": null,
+          "notes": null,
+          "last_activity_at": "2026-11-28T09:33:13.213Z",
+          "created_at": "2026-11-28T09:33:13.213Z",
+          "updated_at": "2026-11-28T09:33:13.213Z",
+          "client_name": "Northwind Cloud Lead",
+          "client_type": "lead"
+        }
+      }
+  [PASS] pipeline: PATCH /api/deals/:id/stage (New -> Negotiating) creates 3-day reminder & triggers SNS
+    [Exchange] PATCH /api/deals/1bbc7e93-af61-4444-a988-bc59f76a7677/stage -> HTTP 200
+    JSON Sent:
+      {
+        "expected_from_stage": "New",
+        "to_stage": "Negotiating"
+      }
+    JSON Received:
+      {
+        "deal": {
+          "id": "1bbc7e93-af61-4444-a988-bc59f76a7677",
+          "owner_id": "9912b00a-f655-401b-a54b-5fdbab32757f",
+          "client_id": "3bf26554-2b01-4708-8963-f8fe107f745a",
+          "title": "Serverless CRM Buildout",
+          "amount": 5000,
+          "currency": "USD",
+          "stage": "Negotiating",
+          "expected_close_date": null,
+          "notes": null,
+          "last_activity_at": "2026-11-28T09:33:13.223Z",
+          "created_at": "2026-11-28T09:33:13.213Z",
+          "updated_at": "2026-11-28T09:33:13.223Z"
+        },
+        "triggers": {
+          "client_promoted_to_client": false,
+          "auto_reminder": {
+            "id": "19d896c2-b1b3-4ccf-be45-fcd537c6cca9",
+            "title": "Follow up on negotiating deal: Serverless CRM Buildout",
+            "due_at": "2026-12-01T09:33:13.223Z",
+            "status": "pending"
+          },
+          "sns_notification": {
+            "published": false,
+            "mode": "local_log"
+          }
+        }
+      }
+  [PASS] pipeline: Optimistic concurrency blocks stale expected_from_stage with 409
+    [Exchange] PATCH /api/deals/1bbc7e93-af61-4444-a988-bc59f76a7677/stage -> HTTP 409
+    JSON Sent:
+      {
+        "expected_from_stage": "New",
+        "to_stage": "Won"
+      }
+    JSON Received:
+      {
+        "error": {
+          "code": "STAGE_CONFLICT",
+          "message": "Optimistic concurrency conflict: expected stage 'New', but current stage is 'Negotiating'."
+        }
+      }
+  [PASS] pipeline: PATCH /api/deals/:id/stage (Negotiating -> Won) auto-converts lead to client
+    [Exchange #1] PATCH /api/deals/1bbc7e93-af61-4444-a988-bc59f76a7677/stage -> HTTP 200
+    JSON Sent:
+      {
+        "expected_from_stage": "Negotiating",
+        "to_stage": "Won"
+      }
+    JSON Received:
+      {
+        "deal": {
+          "id": "1bbc7e93-af61-4444-a988-bc59f76a7677",
+          "owner_id": "9912b00a-f655-401b-a54b-5fdbab32757f",
+          "client_id": "3bf26554-2b01-4708-8963-f8fe107f745a",
+          "title": "Serverless CRM Buildout",
+          "amount": 5000,
+          "currency": "USD",
+          "stage": "Won",
+          "expected_close_date": null,
+          "notes": null,
+          "last_activity_at": "2026-11-28T09:33:13.240Z",
+          "created_at": "2026-11-28T09:33:13.213Z",
+          "updated_at": "2026-11-28T09:33:13.240Z"
+        },
+        "triggers": {
+          "client_promoted_to_client": true,
+          "auto_reminder": null,
+          "sns_notification": null
+        }
+      }
+    [Exchange #2] GET /api/clients/3bf26554-2b01-4708-8963-f8fe107f745a -> HTTP 200
+    JSON Sent:
+      null
+    JSON Received:
+      {
+        "client": {
+          "id": "3bf26554-2b01-4708-8963-f8fe107f745a",
+          "name": "Northwind Cloud Lead",
+          "company": "Northwind Labs",
+          "email": "cto@northwind.example",
+          "phone": null,
+          "type": "client",
+          "notes": "Interested in serverless migration",
+          "created_at": "2026-11-28T09:33:13.178Z",
+          "updated_at": "2026-11-28T09:33:13.240Z"
+        },
+        "deals": [
+          {
+            "id": "1bbc7e93-af61-4444-a988-bc59f76a7677",
+            "title": "Serverless CRM Buildout",
+            "amount": 5000,
+            "currency": "USD",
+            "stage": "Won",
+            "expected_close_date": null,
+            "last_activity_at": "2026-11-28T09:33:13.240Z",
+            "created_at": "2026-11-28T09:33:13.213Z"
+          }
+        ],
+        "interactions": [
+          {
+            "id": "39f9a739-7daf-43f9-a782-9a7fcf384dc3",
+            "deal_id": "1bbc7e93-af61-4444-a988-bc59f76a7677",
+            "type": "stage_change",
+            "summary": "Deal \"Serverless CRM Buildout\" moved from Negotiating to Won. Lead automatically promoted to Client.",
+            "occurred_at": "2026-11-28T09:33:13.240Z",
+            "created_at": "2026-11-28T09:33:13.240Z"
+          },
+          {
+            "id": "696ec138-94d7-451a-88d2-9bcae52418d4",
+            "deal_id": null,
+            "type": "proposal",
+            "summary": "Added proposal \"Cloud Migration Scope v1\" (USD 4800.00).",
+            "occurred_at": "2026-11-28T09:33:13.205Z",
+            "created_at": "2026-11-28T09:33:13.205Z"
+          },
+          {
+            "id": "be5c84d2-95fd-4db2-8ac0-38e4a0696657",
+            "deal_id": null,
+            "type": "call",
+            "summary": "Discovery architecture review call",
+            "occurred_at": "2026-11-28T09:33:13.185Z",
+            "created_at": "2026-11-28T09:33:13.185Z"
+          }
+        ],
+        "proposals": [
+          {
+            "id": "070fac37-91fa-472f-8b11-b09478c1d8c8",
+            "deal_id": null,
+            "title": "Cloud Migration Scope v1",
+            "document_url": "https://docs.example.com/proposals/cloud-migration-v1.pdf",
+            "amount": 4800,
+            "currency": "USD",
+            "status": "sent",
+            "created_at": "2026-11-28T09:33:13.205Z"
+          }
+        ]
+      }
+  [PASS] reminders-dashboard: GET /api/reminders lists auto-reminder & completing it logs timeline entry
+    [Exchange #1] GET /api/reminders -> HTTP 200
+    JSON Sent:
+      null
+    JSON Received:
+      {
+        "reminders": [
+          {
+            "id": "19d896c2-b1b3-4ccf-be45-fcd537c6cca9",
+            "client_id": "3bf26554-2b01-4708-8963-f8fe107f745a",
+            "deal_id": "1bbc7e93-af61-4444-a988-bc59f76a7677",
+            "title": "Follow up on negotiating deal: Serverless CRM Buildout",
+            "notes": "Automatically scheduled 3-day follow-up when deal entered Negotiating stage.",
+            "due_at": "2026-12-01T09:33:13.223Z",
+            "status": "pending",
+            "completed_at": null,
+            "created_at": "2026-11-28T09:33:13.223Z",
+            "updated_at": "2026-11-28T09:33:13.223Z",
+            "client_name": "Northwind Cloud Lead",
+            "deal_title": "Serverless CRM Buildout",
+            "deal_stage": "Won",
+            "bucket": "upcoming"
+          }
+        ]
+      }
+    [Exchange #2] PATCH /api/reminders/19d896c2-b1b3-4ccf-be45-fcd537c6cca9/status -> HTTP 200
+    JSON Sent:
+      {
+        "status": "completed"
+      }
+    JSON Received:
+      {
+        "reminder": {
+          "id": "19d896c2-b1b3-4ccf-be45-fcd537c6cca9",
+          "owner_id": "9912b00a-f655-401b-a54b-5fdbab32757f",
+          "client_id": "3bf26554-2b01-4708-8963-f8fe107f745a",
+          "deal_id": "1bbc7e93-af61-4444-a988-bc59f76a7677",
+          "title": "Follow up on negotiating deal: Serverless CRM Buildout",
+          "notes": "Automatically scheduled 3-day follow-up when deal entered Negotiating stage.",
+          "due_at": "2026-12-01T09:33:13.223Z",
+          "status": "completed",
+          "completed_at": "2026-11-28T09:33:13.272Z",
+          "created_at": "2026-11-28T09:33:13.223Z",
+          "updated_at": "2026-11-28T09:33:13.270Z",
+          "bucket": "completed"
+        },
+        "logged_interaction": {
+          "id": "33eeae52-932b-4eb8-a5ea-94f1dd75b897",
+          "type": "follow_up",
+          "summary": "Completed reminder: Follow up on negotiating deal: Serverless CRM Buildout",
+          "occurred_at": "2026-11-28T09:33:13.270Z"
+        }
+      }
+  [PASS] reminders-dashboard: GET /api/dashboard computes EUR KPIs via ExchangeRate-API / DynamoDB cache — source=baseline_fallback, won_revenue=4600 EUR
+    [Exchange] GET /api/dashboard -> HTTP 200
+    JSON Sent:
+      null
+    JSON Received:
+      {
+        "dashboard": {
+          "base_currency": "EUR",
+          "currency_source": "baseline_fallback",
+          "currency_fetched_at": "2026-11-28T09:33:13.282Z",
+          "metrics": {
+            "active_pipeline_value": 0,
+            "won_revenue_value": 4600,
+            "active_deals_count": 0,
+            "won_deals_count": 1,
+            "lost_deals_count": 0,
+            "win_loss_conversion_rate": 100,
+            "leads_count": 0,
+            "clients_count": 1,
+            "overdue_reminders_count": 0,
+            "due_today_reminders_count": 0,
+            "dormant_deals_count": 0
+          },
+          "stage_breakdown": {
+            "New": {
+              "count": 0,
+              "converted_value": 0
+            },
+            "Contacted": {
+              "count": 0,
+              "converted_value": 0
+            },
+            "Negotiating": {
+              "count": 0,
+              "converted_value": 0
+            },
+            "Won": {
+              "count": 1,
+              "converted_value": 4600
+            },
+            "Lost": {
+              "count": 0,
+              "converted_value": 0
+            }
+          },
+          "dormant_deals": [],
+          "overdue_reminders": [],
+          "due_today_reminders": []
+        }
+      }
+
+==> 5. Multi-Tenant IDOR Isolation, RBAC & SQLi Defense
+  [PASS] Register second freelancer (Tenant B) for cross-tenant isolation testing
+    [Exchange] POST /api/auth/register -> HTTP 201
+    JSON Sent:
+      {
+        "email": "sec-b-1795858389602-2851b8@studio.dev",
+        "password": "StrongPassB123!",
+        "full_name": "Security Tester Beta",
+        "base_currency": "USD"
+      }
+    JSON Received:
+      {
+        "user": {
+          "id": "f17280d1-a008-4ab3-aaaf-377111f26cf3",
+          "email": "sec-b-1795858389602-2851b8@studio.dev",
+          "full_name": "Security Tester Beta",
+          "role": "freelancer",
+          "status": "active",
+          "base_currency": "USD",
+          "created_at": "2026-11-28T09:33:13.742Z"
+        }
+      }
+  [PASS] IDOR protection: Tenant B cannot read, mutate, or delete Tenant A records
+    [Exchange #1] GET /api/clients/3bf26554-2b01-4708-8963-f8fe107f745a -> HTTP 404
+    JSON Sent:
+      null
+    JSON Received:
+      {
+        "error": {
+          "code": "CLIENT_NOT_FOUND",
+          "message": "Client not found."
+        }
+      }
+    [Exchange #2] PATCH /api/clients/3bf26554-2b01-4708-8963-f8fe107f745a -> HTTP 404
+    JSON Sent:
+      {
+        "name": "Hacked Name"
+      }
+    JSON Received:
+      {
+        "error": {
+          "code": "CLIENT_NOT_FOUND",
+          "message": "Client not found."
+        }
+      }
+    [Exchange #3] DELETE /api/clients/3bf26554-2b01-4708-8963-f8fe107f745a -> HTTP 404
+    JSON Sent:
+      null
+    JSON Received:
+      {
+        "error": {
+          "code": "CLIENT_NOT_FOUND",
+          "message": "Client not found."
+        }
+      }
+    [Exchange #4] GET /api/deals/1bbc7e93-af61-4444-a988-bc59f76a7677 -> HTTP 404
+    JSON Sent:
+      null
+    JSON Received:
+      {
+        "error": {
+          "code": "DEAL_NOT_FOUND",
+          "message": "Deal not found."
+        }
+      }
+    [Exchange #5] PATCH /api/deals/1bbc7e93-af61-4444-a988-bc59f76a7677/stage -> HTTP 404
+    JSON Sent:
+      {
+        "expected_from_stage": "Won",
+        "to_stage": "Lost"
+      }
+    JSON Received:
+      {
+        "error": {
+          "code": "DEAL_NOT_FOUND",
+          "message": "Deal not found."
+        }
+      }
+    [Exchange #6] DELETE /api/reminders/19d896c2-b1b3-4ccf-be45-fcd537c6cca9 -> HTTP 404
+    JSON Sent:
+      null
+    JSON Received:
+      {
+        "error": {
+          "code": "REMINDER_NOT_FOUND",
+          "message": "Reminder not found."
+        }
+      }
+    [Exchange #7] GET /api/clients -> HTTP 200
+    JSON Sent:
+      null
+    JSON Received:
+      {
+        "clients": []
+      }
+  [PASS] RBAC: Freelancer receives 403 on all Admin governance & CloudWatch log endpoints
+    [Exchange #1] GET /api/admin/users -> HTTP 403
+    JSON Sent:
+      null
+    JSON Received:
+      {
+        "error": {
+          "code": "FORBIDDEN_ROLE",
+          "message": "Your account role is not authorized to access this resource."
+        }
+      }
+    [Exchange #2] GET /api/admin/audit-events -> HTTP 403
+    JSON Sent:
+      null
+    JSON Received:
+      {
+        "error": {
+          "code": "FORBIDDEN_ROLE",
+          "message": "Your account role is not authorized to access this resource."
+        }
+      }
+    [Exchange #3] GET /api/admin/logs -> HTTP 403
+    JSON Sent:
+      null
+    JSON Received:
+      {
+        "error": {
+          "code": "FORBIDDEN_ROLE",
+          "message": "Your account role is not authorized to access this resource."
+        }
+      }
+  [PASS] SQLi & validation guards reject malicious sort/search/UUID parameters (400)
+    [Exchange #1] GET /api/clients?sort=name;DROP%20TABLE%20users-- -> HTTP 400
+    JSON Sent:
+      null
+    JSON Received:
+      {
+        "error": {
+          "code": "INVALID_SORT_PARAMETER",
+          "message": "Invalid sort parameter. Allowed values: created_desc, created_asc, name_asc, name_desc, company_asc."
+        }
+      }
+    [Exchange #2] GET /api/clients?search=' OR 1=1 -- -> HTTP 400
+    JSON Sent:
+      null
+    JSON Received:
+      {
+        "error": {
+          "code": "INVALID_SEARCH_QUERY",
+          "message": "Search query contains disallowed characters or syntax."
+        }
+      }
+    [Exchange #3] GET /api/clients/not-a-valid-uuid -> HTTP 400
+    JSON Sent:
+      null
+    JSON Received:
+      {
+        "error": {
+          "code": "INVALID_IDENTIFIER",
+          "message": "Invalid UUID format for id."
+        }
+      }
+    [Exchange #4] POST /api/clients -> HTTP 201
+    JSON Sent:
+      {
+        "name": "O'Reilly & Sons (1=1)",
+        "type": "lead"
+      }
+    JSON Received:
+      {
+        "client": {
+          "id": "894f53f4-bc54-4260-b643-a18c688a0115",
+          "name": "O'Reilly & Sons (1=1)",
+          "company": null,
+          "email": null,
+          "phone": null,
+          "type": "lead",
+          "notes": null,
+          "created_at": "2026-11-28T09:33:13.814Z",
+          "updated_at": "2026-11-28T09:33:13.814Z"
+        }
+      }
+
+==> 6. Admin RBAC, Governance, Audit Trail & CloudWatch Logs Retrieval
+  [PASS] POST /api/auth/bootstrap-admin creates initial admin account
+    [Exchange] POST /api/auth/bootstrap-admin -> HTTP 201
+    JSON Sent:
+      {
+        "email": "admin@freelancercrm.local",
+        "password": "DemoPass123!",
+        "full_name": "Platform Security Admin"
+      }
+    JSON Received:
+      {
+        "user": {
+          "id": "fa16cd1c-4db9-477a-b508-bf9bf92df8aa",
+          "email": "admin@freelancercrm.local",
+          "full_name": "Platform Security Admin",
+          "role": "admin",
+          "status": "active",
+          "base_currency": "USD",
+          "created_at": "2026-11-28T09:33:14.297Z"
+        }
+      }
+  [PASS] RBAC separation of duties: Admin receives 403 on all freelancer CRM routes
+    [Exchange #1] GET /api/clients -> HTTP 403
+    JSON Sent:
+      null
+    JSON Received:
+      {
+        "error": {
+          "code": "FORBIDDEN_ROLE",
+          "message": "Your account role is not authorized to access this resource."
+        }
+      }
+    [Exchange #2] GET /api/deals -> HTTP 403
+    JSON Sent:
+      null
+    JSON Received:
+      {
+        "error": {
+          "code": "FORBIDDEN_ROLE",
+          "message": "Your account role is not authorized to access this resource."
+        }
+      }
+    [Exchange #3] GET /api/reminders -> HTTP 403
+    JSON Sent:
+      null
+    JSON Received:
+      {
+        "error": {
+          "code": "FORBIDDEN_ROLE",
+          "message": "Your account role is not authorized to access this resource."
+        }
+      }
+    [Exchange #4] GET /api/dashboard -> HTTP 403
+    JSON Sent:
+      null
+    JSON Received:
+      {
+        "error": {
+          "code": "FORBIDDEN_ROLE",
+          "message": "Your account role is not authorized to access this resource."
+        }
+      }
+    [Exchange #5] GET /api/interactions -> HTTP 403
+    JSON Sent:
+      null
+    JSON Received:
+      {
+        "error": {
+          "code": "FORBIDDEN_ROLE",
+          "message": "Your account role is not authorized to access this resource."
+        }
+      }
+    [Exchange #6] GET /api/proposals -> HTTP 403
+    JSON Sent:
+      null
+    JSON Received:
+      {
+        "error": {
+          "code": "FORBIDDEN_ROLE",
+          "message": "Your account role is not authorized to access this resource."
+        }
+      }
+  [PASS] Admin governance: self-suspension and self-deletion are blocked (409)
+    [Exchange #1] PATCH /api/admin/users/fa16cd1c-4db9-477a-b508-bf9bf92df8aa/status -> HTTP 409
+    JSON Sent:
+      {
+        "status": "suspended"
+      }
+    JSON Received:
+      {
+        "error": {
+          "code": "ADMIN_SELF_ACTION_FORBIDDEN",
+          "message": "Administrators cannot modify their own account status."
+        }
+      }
+    [Exchange #2] DELETE /api/admin/users/fa16cd1c-4db9-477a-b508-bf9bf92df8aa -> HTTP 409
+    JSON Sent:
+      null
+    JSON Received:
+      {
+        "error": {
+          "code": "ADMIN_SELF_ACTION_FORBIDDEN",
+          "message": "Administrators cannot delete their own account."
+        }
+      }
+  [PASS] Admin suspend revokes active sessions (401), blocks re-login (403) & reactivate restores access (200)
+    [Exchange #1] PATCH /api/admin/users/f17280d1-a008-4ab3-aaaf-377111f26cf3/status -> HTTP 200
+    JSON Sent:
+      {
+        "status": "suspended"
+      }
+    JSON Received:
+      {
+        "user": {
+          "id": "f17280d1-a008-4ab3-aaaf-377111f26cf3",
+          "email": "sec-b-1795858389602-2851b8@studio.dev",
+          "full_name": "Security Tester Beta",
+          "role": "freelancer",
+          "status": "suspended",
+          "base_currency": "USD",
+          "created_at": "2026-11-28T09:33:13.742Z",
+          "updated_at": "2026-11-28T09:33:14.339Z"
+        }
+      }
+    [Exchange #2] GET /api/auth/me -> HTTP 401
+    JSON Sent:
+      null
+    JSON Received:
+      {
+        "error": {
+          "code": "SESSION_INVALID",
+          "message": "Your session is invalid, expired, or has been revoked."
+        }
+      }
+    [Exchange #3] POST /api/auth/login -> HTTP 403
+    JSON Sent:
+      {
+        "email": "sec-b-1795858389602-2851b8@studio.dev",
+        "password": "StrongPassB123!"
+      }
+    JSON Received:
+      {
+        "error": {
+          "code": "ACCOUNT_SUSPENDED",
+          "message": "Your account has been suspended by an administrator."
+        }
+      }
+    [Exchange #4] PATCH /api/admin/users/f17280d1-a008-4ab3-aaaf-377111f26cf3/status -> HTTP 200
+    JSON Sent:
+      {
+        "status": "active"
+      }
+    JSON Received:
+      {
+        "user": {
+          "id": "f17280d1-a008-4ab3-aaaf-377111f26cf3",
+          "email": "sec-b-1795858389602-2851b8@studio.dev",
+          "full_name": "Security Tester Beta",
+          "role": "freelancer",
+          "status": "active",
+          "base_currency": "USD",
+          "created_at": "2026-11-28T09:33:13.742Z",
+          "updated_at": "2026-11-28T09:33:14.814Z"
+        }
+      }
+    [Exchange #5] POST /api/auth/login -> HTTP 200
+    JSON Sent:
+      {
+        "email": "sec-b-1795858389602-2851b8@studio.dev",
+        "password": "StrongPassB123!"
+      }
+    JSON Received:
+      {
+        "user": {
+          "id": "f17280d1-a008-4ab3-aaaf-377111f26cf3",
+          "email": "sec-b-1795858389602-2851b8@studio.dev",
+          "full_name": "Security Tester Beta",
+          "role": "freelancer",
+          "status": "active",
+          "base_currency": "USD",
+          "created_at": "2026-11-28T09:33:13.742Z"
+        }
+      }
+    [Exchange #6] GET /api/auth/me -> HTTP 200
+    JSON Sent:
+      null
+    JSON Received:
+      {
+        "user": {
+          "id": "f17280d1-a008-4ab3-aaaf-377111f26cf3",
+          "email": "sec-b-1795858389602-2851b8@studio.dev",
+          "full_name": "Security Tester Beta",
+          "role": "freelancer",
+          "status": "active",
+          "base_currency": "USD"
+        }
+      }
+  [PASS] Admin GET /api/admin/audit-events returns append-only security audit trail — 25 events retrieved
+    [Exchange] GET /api/admin/audit-events?limit=25 -> HTTP 200
+    JSON Sent:
+      null
+    JSON Received:
+      {
+        "audit_events": [
+          {
+            "id": 26,
+            "actor_user_id": "f17280d1-a008-4ab3-aaaf-377111f26cf3",
+            "action": "auth.login",
+            "target_type": "user",
+            "target_id": "f17280d1-a008-4ab3-aaaf-377111f26cf3",
+            "outcome": "success",
+            "ip_address": "127.0.0.1",
+            "metadata": {
+              "role": "freelancer"
+            },
+            "created_at": "2026-11-28T09:33:15.311Z"
+          },
+          {
+            "id": 25,
+            "actor_user_id": "fa16cd1c-4db9-477a-b508-bf9bf92df8aa",
+            "action": "admin.user_status_updated",
+            "target_type": "user",
+            "target_id": "f17280d1-a008-4ab3-aaaf-377111f26cf3",
+            "outcome": "success",
+            "ip_address": "127.0.0.1",
+            "metadata": {
+              "newStatus": "active",
+              "previousStatus": "suspended"
+            },
+            "created_at": "2026-11-28T09:33:14.816Z"
+          },
+          {
+            "id": 24,
+            "actor_user_id": "f17280d1-a008-4ab3-aaaf-377111f26cf3",
+            "action": "auth.login_suspended",
+            "target_type": "user",
+            "target_id": "f17280d1-a008-4ab3-aaaf-377111f26cf3",
+            "outcome": "denied",
+            "ip_address": "127.0.0.1",
+            "metadata": {
+              "status": "suspended"
+            },
+            "created_at": "2026-11-28T09:33:14.808Z"
+          },
+          {
+            "id": 23,
+            "actor_user_id": "fa16cd1c-4db9-477a-b508-bf9bf92df8aa",
+            "action": "admin.user_status_updated",
+            "target_type": "user",
+            "target_id": "f17280d1-a008-4ab3-aaaf-377111f26cf3",
+            "outcome": "success",
+            "ip_address": "127.0.0.1",
+            "metadata": {
+              "newStatus": "suspended",
+              "previousStatus": "active"
+            },
+            "created_at": "2026-11-28T09:33:14.342Z"
+          },
+          {
+            "id": 22,
+            "actor_user_id": "fa16cd1c-4db9-477a-b508-bf9bf92df8aa",
+            "action": "admin.user_delete_denied",
+            "target_type": "user",
+            "target_id": "fa16cd1c-4db9-477a-b508-bf9bf92df8aa",
+            "outcome": "denied",
+            "ip_address": "127.0.0.1",
+            "metadata": {
+              "reason": "self_delete_forbidden"
+            },
+            "created_at": "2026-11-28T09:33:14.334Z"
+          },
+          {
+            "id": 21,
+            "actor_user_id": "fa16cd1c-4db9-477a-b508-bf9bf92df8aa",
+            "action": "admin.user_status_denied",
+            "target_type": "user",
+            "target_id": "fa16cd1c-4db9-477a-b508-bf9bf92df8aa",
+            "outcome": "denied",
+            "ip_address": "127.0.0.1",
+            "metadata": {
+              "reason": "self_action_forbidden"
+            },
+            "created_at": "2026-11-28T09:33:14.330Z"
+          },
+          {
+            "id": 20,
+            "actor_user_id": "fa16cd1c-4db9-477a-b508-bf9bf92df8aa",
+            "action": "rbac.access_denied",
+            "target_type": "route",
+            "target_id": "GET /api/proposals/",
+            "outcome": "denied",
+            "ip_address": "127.0.0.1",
+            "metadata": {
+              "method": "GET",
+              "actualRole": "admin",
+              "requiredRoles": "freelancer"
+            },
+            "created_at": "2026-11-28T09:33:14.326Z"
+          },
+          {
+            "id": 19,
+            "actor_user_id": "fa16cd1c-4db9-477a-b508-bf9bf92df8aa",
+            "action": "rbac.access_denied",
+            "target_type": "route",
+            "target_id": "GET /api/interactions/",
+            "outcome": "denied",
+            "ip_address": "127.0.0.1",
+            "metadata": {
+              "method": "GET",
+              "actualRole": "admin",
+              "requiredRoles": "freelancer"
+            },
+            "created_at": "2026-11-28T09:33:14.322Z"
+          },
+          {
+            "id": 18,
+            "actor_user_id": "fa16cd1c-4db9-477a-b508-bf9bf92df8aa",
+            "action": "rbac.access_denied",
+            "target_type": "route",
+            "target_id": "GET /api/dashboard/",
+            "outcome": "denied",
+            "ip_address": "127.0.0.1",
+            "metadata": {
+              "method": "GET",
+              "actualRole": "admin",
+              "requiredRoles": "freelancer"
+            },
+            "created_at": "2026-11-28T09:33:14.318Z"
+          },
+          {
+            "id": 17,
+            "actor_user_id": "fa16c
+      ... [truncated, total 9525 chars]
+  [PASS] Admin GET /api/admin/logs retrieves sanitized CloudWatch logs & validates filters — source=memory_buffer, count=30
+    [Exchange #1] GET /api/admin/logs?service=invalid-svc -> HTTP 400
+    JSON Sent:
+      null
+    JSON Received:
+      {
+        "error": {
+          "code": "INVALID_LOG_SERVICE",
+          "message": "Service must be one of: all, pipeline-lambda, clients-auth-lambda, reminders-dashboard-lambda, local-api-gateway."
+        }
+      }
+    [Exchange #2] GET /api/admin/logs?level=debug -> HTTP 400
+    JSON Sent:
+      null
+    JSON Received:
+      {
+        "error": {
+          "code": "INVALID_LOG_LEVEL",
+          "message": "Level must be info, warn, or error."
+        }
+      }
+    [Exchange #3] GET /api/admin/logs?limit=30 -> HTTP 200
+    JSON Sent:
+      null
+    JSON Received:
+      {
+        "source": "memory_buffer",
+        "log_groups": [
+          "/aws/lambda/pipeline-lambda",
+          "/aws/lambda/clients-auth-lambda",
+          "/aws/lambda/reminders-dashboard-lambda",
+          "/aws/lambda/local-api-gateway"
+        ],
+        "count": 30,
+        "logs": [
+          {
+            "timestamp": "2026-11-28T09:33:15.331Z",
+            "level": "info",
+            "service": "local-api-gateway",
+            "event": "http.request",
+            "method": "GET",
+            "path": "/api/admin/logs",
+            "status": 400,
+            "durationMs": 2,
+            "userId": "fa16cd1c-4db9-477a-b508-bf9bf92df8aa",
+            "logGroupName": "/aws/lambda/local-api-gateway"
+          },
+          {
+            "timestamp": "2026-11-28T09:33:15.326Z",
+            "level": "info",
+            "service": "local-api-gateway",
+            "event": "http.request",
+            "method": "GET",
+            "path": "/api/admin/logs",
+            "status": 400,
+            "durationMs": 2,
+            "userId": "fa16cd1c-4db9-477a-b508-bf9bf92df8aa",
+            "logGroupName": "/aws/lambda/local-api-gateway"
+          },
+          {
+            "timestamp": "2026-11-28T09:33:15.322Z",
+            "level": "info",
+            "service": "local-api-gateway",
+            "event": "http.request",
+            "method": "GET",
+            "path": "/api/audit-events",
+            "status": 200,
+            "durationMs": 4,
+            "userId": "fa16cd1c-4db9-477a-b508-bf9bf92df8aa",
+            "logGroupName": "/aws/lambda/local-api-gateway"
+          },
+          {
+            "timestamp": "2026-11-28T09:33:15.316Z",
+            "level": "info",
+            "service": "local-api-gateway",
+            "event": "http.request",
+            "method": "GET",
+            "path": "/api/me",
+            "status": 200,
+            "durationMs": 2,
+            "userId": "f17280d1-a008-4ab3-aaaf-377111f26cf3",
+            "logGroupName": "/aws/lambda/local-api-gateway"
+          },
+          {
+            "timestamp": "2026-11-28T09:33:15.312Z",
+            "level": "info",
+            "service": "local-api-gateway",
+            "event": "http.request",
+            "method": "POST",
+            "path": "/api/login",
+            "status": 200,
+            "durationMs": 492,
+            "userId": null,
+            "logGroupName": "/aws/lambda/local-api-gateway"
+          },
+          {
+            "timestamp": "2026-11-28T09:33:15.311Z",
+            "level": "info",
+            "service": "clients-auth-lambda",
+            "event": "audit.event",
+            "action": "auth.login",
+            "outcome": "success",
+            "actorUserId": "f17280d1-a008-4ab3-aaaf-377111f26cf3",
+            "targetType": "user",
+            "targetId": "f17280d1-a008-4ab3-aaaf-377111f26cf3",
+            "metadata": {
+              "role": "freelancer"
+            },
+            "logGroupName": "/aws/lambda/clients-auth-lambda"
+          },
+          {
+            "timestamp": "2026-11-28T09:33:14.817Z",
+            "level": "info",
+            "service": "local-api-gateway",
+            "event": "http.request",
+            "method": "PATCH",
+            "path": "/api/users/f17280d1-a008-4ab3-aaaf-377111f26cf3/status",
+            "status": 200,
+            "durationMs": 5,
+            "userId": "fa16cd1c-4db9-477a-b508-bf9bf92df8aa",
+            "logGroupName": "/aws/lambda/local-api-gateway"
+          },
+          {
+            "timestamp": "2026-11-28T09:33:14.816Z",
+            "level": "info",
+            "service": "clients-auth-lambda",
+            "event": "audit.event",
+            "action": "admin.user_status_updated",
+            "outcome": "success",
+            "actorUserId": "fa16cd1c-4db9-477a-b508-bf9bf92df8aa",
+            "targetType": "user",
+            "targetId": "f17280d1-a008-4ab3-aaaf-377111f26cf3",
+            "metadata": {
+              "previousStatus": "suspended",
+              "newStatus": "active"
+            },
+            "logGroupName": "/aws/lambda/clients-auth-lambda"
+          },
+          {
+            "timestamp": "2026-11-28T09:33:14.809Z",
+            "level": "info",
+            "service": "local-api-gateway",
+            "event": "http.request",
+            "method": "POST",
+            "path": "/api/auth/login",
+            "status": 403,
+            "durationMs": 462,
+            "userId": null,
+            "logGroupName": "/aws/lambda/local-api-gateway"
+          },
+          {
+            "timestamp": "2026-11-28T09:33:14.808Z",
+            "le
+      ... [truncated, total 12951 chars]
+  [PASS] Cleanup: remove throwaway test accounts and revoke admin test session
+    [Exchange #1] DELETE /api/admin/users/9912b00a-f655-401b-a54b-5fdbab32757f -> HTTP 200
+    JSON Sent:
+      null
+    JSON Received:
+      {
+        "deleted": true,
+        "id": "9912b00a-f655-401b-a54b-5fdbab32757f"
+      }
+    [Exchange #2] DELETE /api/admin/users/f17280d1-a008-4ab3-aaaf-377111f26cf3 -> HTTP 200
+    JSON Sent:
+      null
+    JSON Received:
+      {
+        "deleted": true,
+        "id": "f17280d1-a008-4ab3-aaaf-377111f26cf3"
+      }
+    [Exchange #3] POST /api/auth/logout -> HTTP 200
+    JSON Sent:
+      {}
+    JSON Received:
+      {
+        "logged_out": true
+      }
+
+==============================================================================
+Freelancer CRM — Local Full-Stack Security, Internal & External Test Suite
+Summary: 47 passed, 0 failed, 0 warnings
+Saved TXT Report: /app/applet/tests/reports/local-test-report.txt
+==============================================================================
